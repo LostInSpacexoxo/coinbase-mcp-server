@@ -1,0 +1,4 @@
+[mcp_servers.coinbase]
+command = "coinbase-mcp-server"
+args = ["--stdio"]
+env_vars = ["COINBASE_API_KEY", "COINBASE_API_SECRET"]

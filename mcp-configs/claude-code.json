@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "coinbase": { "type": "stdio", "command": "coinbase-mcp-server", "args": ["--stdio"] }
+  }
+}
