@@ -70,12 +70,20 @@ export async function candles(
   const name = globalName(productId);
   let rows;
   if (name) {
-    const c = await client.global.getTradingviewChartData({
+    const params = {
       instrument_name: name,
       resolution,
       start_timestamp: start * 1000,
       end_timestamp: end * 1000,
-    });
+    };
+    let c: Awaited<ReturnType<typeof client.global.getTradingviewChartData>>;
+    try {
+      c = await client.global.getTradingviewChartData(params);
+    } catch (err: unknown) {
+      const rpcCode = (err as { body?: { error?: { code?: number } } })?.body?.error?.code;
+      if (rpcCode !== -32601) throw err;
+      c = await client.global.get('/api/v2/public/get_tradingview_chart_data', params);
+    }
     check(c.status === 'ok' || c.status === 'no_data', 'Invalid candle response.');
     rows = (c.ticks ?? []).map((time, i) => ({
       time,

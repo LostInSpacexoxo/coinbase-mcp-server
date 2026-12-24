@@ -108,31 +108,46 @@ Pass `productId` such as `BTC-USD`, `BTC-USDC`, a current CFM contract ID, or `B
 - Before a live placement the server checks all visible Advanced Trade REST open orders across products, following cursors until the count is complete or the cap is reached. A failed or incomplete count blocks submission. One process serializes checks and submissions across its sessions. Other processes and exchange-side changes can affect the count after the check.
 - `--live` enables writes for every client of that server instance. Cancellation targets a single UUID and requires the SDK to acknowledge it. If placement returns an uncertain result, check the reported client order ID in order history before retrying.
 
-## Captured preview
+## Captured live MCP output
 
-A stdio client called `coinbase_preview_order` against the loopback BTC-USD fixture with `{"productId":"BTC-USD","side":"buy","price":"100.099","quantity":"0.1999"}`. The JSON below is the decoded MCP text result. The SDK generates a fresh client order ID on each call.
+Keyless stdio MCP session against live Coinbase Advanced Trade (`BTC-USD`) and Global Derivatives (`BTC-PERP-INTX`) endpoints (2026-12-24), calling `coinbase_get_ticker`, `coinbase_get_funding_rate`, and `coinbase_preview_order` (dry-run, no API keys, no order submitted). The SDK generates a fresh `cbnode` client order ID on each call.
 
 ```json
 {
-  "mode": "dry-run",
-  "productId": "BTC-USD",
-  "side": "buy",
-  "price": "100",
-  "quantity": "0.199",
-  "notional": "19.9",
-  "quote": "USD",
-  "maxNotionalUsd": "100",
-  "liveRoute": true,
-  "method": "submitOrder",
-  "payload": {
-    "client_order_id": "cbnode_cjGOlw2k5mQCZ",
-    "product_id": "BTC-USD",
-    "side": "BUY",
-    "order_configuration": {
-      "limit_limit_gtc": {
-        "base_size": "0.199",
-        "limit_price": "100",
-        "post_only": false
+  "coinbase_get_ticker": {
+    "productId": "BTC-USD",
+    "last": "47135.85",
+    "bid": "47135.85",
+    "ask": "47135.86"
+  },
+  "coinbase_get_funding_rate": {
+    "productId": "BTC-PERP-INTX",
+    "fundingRate": "0.0",
+    "funding8h": "8.04e-6",
+    "markPrice": "47147.7",
+    "indexPrice": "47136.78"
+  },
+  "coinbase_preview_order": {
+    "mode": "dry-run",
+    "productId": "BTC-USD",
+    "side": "buy",
+    "price": "45000",
+    "quantity": "0.001",
+    "notional": "45",
+    "quote": "USD",
+    "maxNotionalUsd": "500",
+    "liveRoute": true,
+    "method": "submitOrder",
+    "payload": {
+      "client_order_id": "cbnodetiFkKAV-68KONe",
+      "product_id": "BTC-USD",
+      "side": "BUY",
+      "order_configuration": {
+        "limit_limit_gtc": {
+          "base_size": "0.001",
+          "limit_price": "45000",
+          "post_only": false
+        }
       }
     }
   }
