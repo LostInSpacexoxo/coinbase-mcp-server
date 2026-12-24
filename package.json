@@ -1,0 +1,39 @@
+{
+  "name": "coinbase-mcp-server",
+  "version": "0.1.0",
+  "mcpName": "io.github.LostInSpacexoxo/coinbase-mcp-server",
+  "description": "Guarded Coinbase Advanced Trade spot and derivatives tools over MCP",
+  "type": "module",
+  "license": "MIT",
+  "author": "LostInSpacexoxo",
+  "repository": "github:LostInSpacexoxo/coinbase-mcp-server",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "coinbase-mcp-server": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "mcp-configs",
+    "server.json"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "test": "npm run build && node --import ./test/offline.mjs --test test/*.test.mjs",
+    "verify:package": "node scripts/verify-package.mjs",
+    "test:live": "npm run build && node scripts/live.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "decimal.js": "10.6.0",
+    "coinbase-api": "1.5.0",
+    "lossless-json": "4.3.4",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.43",
+    "typescript": "~5.9.3"
+  }
+}
