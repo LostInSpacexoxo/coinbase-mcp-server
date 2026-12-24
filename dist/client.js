@@ -13,7 +13,9 @@ export function clients(authenticated = false) {
     check(!authenticated || (apiKey?.trim() && apiSecret?.trim()), 'Set COINBASE_API_KEY and COINBASE_API_SECRET for private access.');
     const options = { baseUrl, ...(authenticated && { apiKey, apiSecret }) };
     const network = {
-        timeout: 10000, maxContentLength: 8 * 1024 * 1024, maxRedirects: 0,
+        timeout: 10000,
+        maxContentLength: 8 * 1024 * 1024,
+        maxRedirects: 0,
         ...(baseUrl && { proxy: false }),
         transformResponse(data) {
             // The global gateway sends decimals as JSON numbers. Keep the original token.

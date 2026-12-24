@@ -9,7 +9,7 @@ Provide guarded access to Coinbase Advanced Trade spot and derivatives through t
 - Use strict tool schemas, decimal strings, the public product metadata and a separate environment-authenticated CBAdvancedTradeClient. Submit and cancel exclusively through the SDK. Leave attribution to the SDK.
 - Support GTC limit orders. Round buys down, sells up and quantities down. Report sizing units and contract multipliers. Fail closed on ambiguous product rules or valuation. Enforce the configured USD/USDC cap after rounding.
 - Coinbase migrated international perpetuals to Global Derivatives. Resolve the legacy alias to the linear USDC instrument for data and previews. Only spot and CFM contracts are live eligible through the mandated CBAdvancedTradeClient. Test the updated public probe against both SDK protocols.
-- Default to previews. Serialize live admission checks and submissions within a process. Count open orders across pages. Report exchange failures without exposing credentials.
+- Default to previews. Serialize live admission checks and submissions within a process. Count open orders across pages on the Advanced Trade REST account used for live writes. Expose a separate private read for current Global Derivatives perpetual orders. Report exchange failures without exposing credentials.
 - Commit compiled ESM and provide GitHub-install client examples and a package verifier.
 
 ## Acceptance criteria and test plan

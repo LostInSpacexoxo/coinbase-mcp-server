@@ -16,8 +16,9 @@ async function* pages(read) {
 }
 export async function balances(client, limit, cursor) {
     const page = await client.advanced.getAccounts({ cursor, limit });
-    check(Array.isArray(page.accounts) && typeof page.has_next === 'boolean' &&
-        (!page.has_next || page.cursor && page.cursor !== cursor), 'Invalid accounts page.');
+    check(Array.isArray(page.accounts) &&
+        typeof page.has_next === 'boolean' &&
+        (!page.has_next || (page.cursor && page.cursor !== cursor)), 'Invalid accounts page.');
     return { accounts: page.accounts, nextCursor: page.has_next ? page.cursor : null };
 }
 function orderPages(client) {
@@ -33,7 +34,17 @@ export async function checkCapacity(client, maximum) {
         check(count < maximum, 'Open order count reached --max-open-orders.');
     }
 }
-export async function openOrders(client, offset, limit) {
+export async function openOrders(client, offset, limit, market) {
+    if (market === 'perpetual') {
+        const all = await client.global.getOpenOrdersByCurrency({ currency: 'USDC', kind: 'future' });
+        check(Array.isArray(all), 'Invalid perpetual orders response.');
+        const orders = all.filter((order) => order.instrument_name.endsWith('_USDC-PERPETUAL'));
+        return {
+            orders: orders.slice(offset, offset + limit),
+            totalCount: orders.length,
+            nextOffset: offset + limit < orders.length ? offset + limit : null,
+        };
+    }
     const orders = [];
     let totalCount = 0;
     for await (const rows of orderPages(client)) {
@@ -46,8 +57,14 @@ export async function openOrders(client, offset, limit) {
     return { orders, totalCount, nextOffset: offset + limit < totalCount ? offset + limit : null };
 }
 export async function positions(client, market) {
-    const rows = market === 'futures' ? (await client.advanced.getFuturesPositions()).positions
+    const rows = market === 'futures'
+        ? (await client.advanced.getFuturesPositions()).positions
         : await client.global.getPositions({ currency: 'USDC', kind: 'future' });
     check(Array.isArray(rows), 'Invalid positions response.');
-    return { market, positions: market === 'perpetual' ? rows.filter(p => 'instrument_name' in p && p.instrument_name?.endsWith('_USDC-PERPETUAL')) : rows };
+    return {
+        market,
+        positions: market === 'perpetual'
+            ? rows.filter((p) => 'instrument_name' in p && p.instrument_name?.endsWith('_USDC-PERPETUAL'))
+            : rows,
+    };
 }

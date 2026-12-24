@@ -2,23 +2,48 @@ import { checkCapacity } from './account.js';
 import { clients } from './client.js';
 import { D, amount, check, ToolError } from './decimal.js';
 import { rules } from './rules.js';
+function roundPrice(value, side, rules) {
+    const target = amount(value, 'price');
+    const bands = [{ above: '0', tick: rules.tickSize }, ...rules.tickSizeSteps];
+    let bestBid = new D(0);
+    // Each tick grid applies only inside its own half-open price interval.
+    for (const [index, band] of bands.entries()) {
+        const upper = bands[index + 1]?.above;
+        if (side === 'sell') {
+            const offer = D.max(target, band.above).toNearest(band.tick, D.ROUND_CEIL);
+            if (upper === undefined || offer.lt(upper))
+                return offer;
+        }
+        else {
+            if (target.lt(band.above))
+                break;
+            const bid = upper !== undefined && target.gte(upper)
+                ? new D(upper).toNearest(band.tick, D.ROUND_CEIL).minus(band.tick)
+                : target.toNearest(band.tick, D.ROUND_FLOOR);
+            if (bid.gte(band.above))
+                bestBid = bid;
+        }
+    }
+    return bestBid;
+}
 export async function round(client, input) {
     const r = await rules(client, input.productId);
     check(r.tradable, 'Product is unavailable for limit orders.');
-    const direction = input.side === 'buy' ? D.ROUND_FLOOR : D.ROUND_CEIL;
-    let price = amount(input.price, 'price').toNearest(r.tickSize, direction);
-    for (const band of r.tickSizeSteps) {
-        if (price.gte(band.above))
-            price = price.toNearest(band.tick, direction);
-    }
+    const price = roundPrice(input.price, input.side, r);
     const qty = amount(input.quantity, 'quantity').toNearest(r.qtyStep, D.ROUND_FLOOR);
     const notional = price.times(qty);
     check(qty.gt(0) && price.gt(0), 'Price or quantity rounds to zero.');
     check(qty.gte(r.minQty) && (r.maxQty === null || qty.lte(r.maxQty)), 'Outside base quantity bounds.');
     check(r.minNotional === null || notional.gte(r.minNotional), 'Below minimum quote notional.');
     check(r.maxNotional === null || notional.lte(r.maxNotional), 'Above maximum quote notional.');
-    return { productId: input.productId, side: input.side, price: price.toFixed(), quantity: qty.toFixed(),
-        notional: notional.toFixed(), rules: r };
+    return {
+        productId: input.productId,
+        side: input.side,
+        price: price.toFixed(),
+        quantity: qty.toFixed(),
+        notional: notional.toFixed(),
+        rules: r,
+    };
 }
 function jsonNumber(value) {
     const n = Number(value);
@@ -36,18 +61,36 @@ export class Trading {
         const { rules: r, ...rounded } = await round(this.publicClient, input);
         check(['USD', 'USDC'].includes(r.quote), 'Order entry requires a USD or USDC quote.');
         check(new D(rounded.notional).lte(this.cfg.maxNotional), 'Rounded notional exceeds --max-notional-usd.');
-        const common = { mode: 'dry-run', ...rounded, quote: r.quote, maxNotionalUsd: this.cfg.maxNotional.toFixed() };
+        const common = {
+            mode: 'dry-run',
+            ...rounded,
+            quote: r.quote,
+            maxNotionalUsd: this.cfg.maxNotional.toFixed(),
+        };
         if (r.market === 'perpetual') {
-            const payload = { instrument_name: r.instrumentName,
-                type: 'limit', time_in_force: 'good_til_cancelled', price: jsonNumber(rounded.price),
-                amount: jsonNumber(rounded.quantity), label: this.publicClient.global.generateNewOrderId() };
-            return { ...common, liveRoute: false, method: input.side === 'buy' ? 'submitBuy' : 'submitSell', payload };
+            const payload = {
+                instrument_name: r.instrumentName,
+                type: 'limit',
+                time_in_force: 'good_til_cancelled',
+                price: jsonNumber(rounded.price),
+                amount: jsonNumber(rounded.quantity),
+                label: this.publicClient.global.generateNewOrderId(),
+            };
+            return {
+                ...common,
+                liveRoute: false,
+                method: input.side === 'buy' ? 'submitBuy' : 'submitSell',
+                payload,
+            };
         }
         const size = new D(rounded.quantity).div(r.contractSize);
         const payload = {
             client_order_id: this.publicClient.advanced.generateNewOrderId(),
-            product_id: input.productId, side: input.side === 'buy' ? 'BUY' : 'SELL',
-            order_configuration: { limit_limit_gtc: { base_size: size.toFixed(), limit_price: rounded.price, post_only: r.postOnly } },
+            product_id: input.productId,
+            side: input.side === 'buy' ? 'BUY' : 'SELL',
+            order_configuration: {
+                limit_limit_gtc: { base_size: size.toFixed(), limit_price: rounded.price, post_only: r.postOnly },
+            },
         };
         return { ...common, liveRoute: true, method: 'submitOrder', payload };
     }
@@ -69,7 +112,9 @@ export class Trading {
                 return { ...prepared, mode: 'live', orderId: id };
             }
             catch {
-                throw new ToolError('Placement unconfirmed. Check order history for ' + prepared.payload.client_order_id + ' before retrying.');
+                throw new ToolError('Placement unconfirmed. Check order history for ' +
+                    prepared.payload.client_order_id +
+                    ' before retrying.');
             }
         });
         this.tail = task.then(() => { }, () => { });
